@@ -15,6 +15,7 @@ import { BalanceService } from './services/balance.service.js';
       autoSchemaFile: true,
       playground: false,
       plugins: [ApolloServerPluginLandingPageLocalDefault()],
+      includeStacktraceInErrorResponses: false,
     }),
     PrismaModule,
   ],

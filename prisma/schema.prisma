@@ -28,7 +28,6 @@ model Account {
 
 model Transaction {
   id            Int               @id @default(autoincrement())
-  idempotencyKey String? @unique @db.Uuid @map("idempotency_key")
   accountFromId Int?              @map("account_from")
   accountToId   Int?              @map("account_to")
   amount        Decimal           @db.Decimal(19, 2)
