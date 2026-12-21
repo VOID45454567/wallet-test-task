@@ -19,7 +19,7 @@ export class TransactionsService {
 
     if (!(await this.accountExists(accountId))) {
       throw new NotFoundException({
-        message: 'account not exists',
+        message: 'Account not found',
       });
     }
 
@@ -37,15 +37,15 @@ export class TransactionsService {
     this.validateAmount(amount);
 
     const result = await this.prisma.$transaction(async (tx) => {
-      const blockQuerry = await tx.$queryRaw<{ id: number }[]>`
+      const lockedAccounts = await tx.$queryRaw<{ id: number }[]>`
                 SELECT id
                 FROM accounts
                 WHERE id = ${accountId}
                 FOR UPDATE
             `;
 
-      if (!blockQuerry.length) {
-        throw new NotFoundException();
+      if (!lockedAccounts.length) {
+        throw new NotFoundException('Account not found');
       }
 
       const account = await tx.account.findUniqueOrThrow({
@@ -59,7 +59,7 @@ export class TransactionsService {
       const accountBalance = this.balance.calculateAccountBalance(account);
 
       if (accountBalance.available.lt(amount)) {
-        throw new BadRequestException();
+        throw new BadRequestException('Insufficient funds');
       }
 
       return tx.transaction.create({
@@ -103,7 +103,7 @@ export class TransactionsService {
             `;
 
       if (!blockFirstAccount.length || !blockSecondAccount.length) {
-        throw new NotFoundException();
+        throw new NotFoundException('Account not found');
       }
 
       const senderAccount = await tx.account.findUniqueOrThrow({
@@ -121,11 +121,11 @@ export class TransactionsService {
         this.balance.calculateAccountBalance(senderAccount);
 
       if (senderAccountBalance.available.lt(amount)) {
-        throw new BadRequestException();
+        throw new BadRequestException('Insufficient funds');
       }
 
       if (senderAccount.currency !== receiverAccount.currency) {
-        throw new BadRequestException();
+        throw new BadRequestException('Currency mismatch');
       }
 
       return tx.transaction.create({
@@ -150,7 +150,7 @@ export class TransactionsService {
       amount.lt('100000000000000000')
     )) {
       throw new BadRequestException({
-        message: 'invalid data',
+        message: 'Invalid transaction amount',
       });
     }
   }
@@ -168,7 +168,9 @@ export class TransactionsService {
     accountToId: number,
   ): void {
     if (accountFromId === accountToId) {
-      throw new BadRequestException();
+      throw new BadRequestException(
+        'Source and destination accounts must differ',
+      );
     }
   }
 }

@@ -3,3 +3,7 @@
 /src/generated
 *.tsbuildinfo
 .env
+.DS_Store
+/Alice.json
+/Bob.json
+/Charlie.json

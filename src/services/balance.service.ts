@@ -10,9 +10,7 @@ export class BalanceService {
     balance: Prisma.Decimal;
     available: Prisma.Decimal;
   } {
-    const transactions = [...account.outgoing, ...account.incoming].sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-    );
+    const transactions = [...account.outgoing, ...account.incoming];
 
     const incoming = account.incoming
       .filter((transaction) => transaction.status === 'COMPLETED')

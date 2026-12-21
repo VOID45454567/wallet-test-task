@@ -1,7 +1,6 @@
 // Run once against a disposable, freshly seeded wallet. These tests write data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 
 const urls = process.env.WALLET_TEST_URLS?.split(',');
 if (!urls?.length) throw Error('Set WALLET_TEST_URLS to a disposable test API');
@@ -40,11 +39,9 @@ const balances = (user) =>
   Object.fromEntries(
     user.accounts.map((a) => [a.id, [a.balance, a.available]]),
   );
-const needsKey = {};
 function write(op, fields, amount, index = 0) {
-  const key = needsKey[op] ? `idempotencyKey:"${randomUUID()}"` : '';
   return call(
-    `mutation { ${op}(input:{${fields} amount:${JSON.stringify(amount)} ${key}}) {amount createdAt} }`,
+    `mutation { ${op}(input:{${fields} amount:${JSON.stringify(amount)}}) {amount createdAt} }`,
     index,
   );
 }
@@ -52,22 +49,6 @@ const transfer = (from, to, amount, index) =>
   write('transfer', `accountFromId:${from} accountToId:${to}`, amount, index);
 
 test('Fresh wallet integration suite', async (t) => {
-  const schema = success(
-    await call(
-      `{__schema{mutationType{fields{name args{type{name ofType{name}}}}}}}`,
-    ),
-  );
-  for (const field of schema.__schema.mutationType.fields) {
-    const type = field.args[0].type;
-    const input = success(
-      await call(
-        `{__type(name:"${type.name ?? type.ofType.name}"){inputFields{name}}}`,
-      ),
-    );
-    needsKey[field.name] = input.__type.inputFields.some(
-      (f) => f.name === 'idempotencyKey',
-    );
-  }
   const alice = await read();
   assert.deepEqual(
     balances(alice),
@@ -137,16 +118,14 @@ test('Fresh wallet integration suite', async (t) => {
   await t.test('Reject missing destination', async () => {
     const result = await transfer(101, 99999, '1');
     assert.equal(result.data, null);
-    const ext = result.errors[0].extensions;
-    if (
-      process.env.STRICT_GRAPHQL_ERRORS === '1' ||
-      ext.code !== 'INTERNAL_SERVER_ERROR'
-    ) {
-      assert.equal(ext.code, 'NOT_FOUND');
-    } else {
-      assert.equal(ext.originalError.statusCode, 404);
-      t.diagnostic('Known defect: a 404 is exposed as INTERNAL_SERVER_ERROR');
-    }
+    assert.equal(result.errors[0].extensions.code, 'NOT_FOUND');
+    assert.equal(result.errors[0].message, 'Account not found');
+  });
+  await t.test('Missing user has a public error code', async () => {
+    const result = await call('{user(name:"missing-fixture-user"){name}}');
+    assert.equal(result.errors[0].extensions.code, 'NOT_FOUND');
+    assert.equal(result.errors[0].message, 'User not found');
+    assert.equal(result.errors[0].extensions.stacktrace, undefined);
   });
   await t.test('Reject spending a hold', async () =>
     rejected(await transfer(101, 102, '5500')),

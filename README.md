@@ -10,6 +10,15 @@ docker compose up --build
 
 Open [GraphQL](http://localhost:3000/graphql). Stop with `docker compose down`.
 
+## Tests
+
+Run `npm ci` and `npm test` for the service tests. Use a fresh, disposable database for the HTTP tests. They change balances and require the original seed data. In PowerShell, with the API running, use
+
+```powershell
+$env:WALLET_TEST_URLS = "http://localhost:3000/graphql"
+npm run test:e2e
+```
+
 ## Seed data
 
 Run this query for Alice, Bob and Charlie before testing mutations.

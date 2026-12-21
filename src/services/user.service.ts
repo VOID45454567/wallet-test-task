@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { BalanceService } from './balance.service.js';
@@ -11,7 +11,7 @@ export class UserService {
   ) {}
 
   async getUserByName(name: string) {
-    const user = await this.prisma.user.findFirstOrThrow({
+    const user = await this.prisma.user.findFirst({
       where: { name },
       include: {
         accounts: {
@@ -22,6 +22,8 @@ export class UserService {
         },
       },
     });
+
+    if (!user) throw new NotFoundException('User not found');
 
     const accounts = user.accounts.map((account) => {
       const transactions = [...account.outgoing, ...account.incoming].sort(
