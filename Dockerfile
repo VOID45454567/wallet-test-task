@@ -8,16 +8,19 @@ RUN npm ci
 
 RUN npm run build
 
+FROM builder AS production-deps
 
-FROM node:26.14 AS runtime
+RUN npm prune --omit=dev --ignore-scripts
 
-ENV NODE_ENV=production
+FROM node:26.14-slim AS runtime
 
 WORKDIR /app
 
+ENV NODE_ENV=production
+
 COPY --from=builder /app/package.json /app/package-lock.json ./
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=production-deps /app/node_modules ./node_modules
 
 USER node
 
